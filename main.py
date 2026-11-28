@@ -1,7 +1,5 @@
 
 """Точка запуска загрузки данных Ozon."""
-
-import argparse
 import os
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -114,10 +112,4 @@ def main(mode="regular", since=None, to=None, seller="seller_1"):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Загрузка данных Ozon")
-    parser.add_argument("--seller", choices=("seller_1", "seller_2"), default="seller_1")
-    parser.add_argument("--mode", choices=("regular", "year", "custom"), default="regular")
-    parser.add_argument("--since", help="Начало периода ISO 8601 с часовым поясом")
-    parser.add_argument("--to", help="Конец периода ISO 8601 с часовым поясом")
-    args = parser.parse_args()
-    main(mode=args.mode, since=args.since, to=args.to, seller=args.seller)
+    main()
