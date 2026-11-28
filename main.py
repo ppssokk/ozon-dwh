@@ -103,8 +103,8 @@ def main(mode="regular", since=None, to=None, seller="seller_1"):
     check_db_connection(db_config)
     since, to = choose_period(mode, since, to)
 
-    product_list = get_product_list(base_url, headers)
-    final_data, load_run_id = get_product_details(product_list, base_url, headers)
+    product_ids = get_product_list(base_url, headers)
+    final_data, load_run_id = get_product_details(product_ids, base_url, headers)
     load_products(final_data, load_run_id, db_config)
 
     postings_run_id = uuid4()
