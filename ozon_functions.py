@@ -1,5 +1,3 @@
-"""Функции извлечения и загрузки данных Ozon."""
-
 import requests as rq
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -7,10 +5,12 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 
-
-
 base_url = "https://api-seller.ozon.ru"
 
+def check_db_connection(db_config):
+    with psycopg.connect(**db_config) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_database(), current_user;")
 
 
 def get_product_list(base_url, headers):
@@ -101,13 +101,6 @@ def get_product_details(product_list, base_url, headers):
             for item in data["items"]
         ])
     return final_data, load_run_id
-
-
-def check_db_connection(db_config):
-    with psycopg.connect(**db_config) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT current_database(), current_user;")
-            print(cur.fetchone())
 
 
 def load_products(final_data, load_run_id, db_config):
