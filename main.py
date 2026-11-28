@@ -110,11 +110,7 @@ def main(mode="regular", since=None, to=None, seller="seller_1"):
     postings_run_id = uuid4()
     fbo_data = get_fbo_postings(base_url, headers, since, to, postings_run_id)
     fbs_data = get_fbs_postings(base_url, headers, since, to, postings_run_id)
-    written_count = load_postings(fbo_data, fbs_data, postings_run_id, db_config)
-    print("Запуск отправлений:", postings_run_id)
-    print("FBO:", len(fbo_data))
-    print("FBS:", len(fbs_data))
-    print("Записано отправлений:", written_count)
+    load_postings(fbo_data, fbs_data, postings_run_id, db_config)
 
 
 if __name__ == "__main__":
