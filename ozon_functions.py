@@ -56,10 +56,6 @@ def get_product_list(base_url, headers):
         if counter >= total_items:
             break
 
-    print("Получено товаров:", len(product_list))
-
-    print("Ожидали:", total_items)
-    print("Получили:", counter)
     return product_list
 
 
