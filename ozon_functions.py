@@ -180,9 +180,6 @@ def load_products(final_data, load_run_id, db_config):
                 print("Не удалось записать ошибку в журнал:", log_error)
             raise
 
-    print("Запуск:", load_run_id)
-    print("Записано товаров:", len(final_data))
-
 
 def get_fbo_postings(base_url, headers, since, to, load_run_id):
     url = base_url + "/v3/posting/fbo/list"
