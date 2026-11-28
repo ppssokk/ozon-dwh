@@ -17,7 +17,7 @@ def get_product_list(base_url, headers):
     endpoint = '/v3/product/list'
     url = base_url + endpoint
 
-    product_list = []
+    product_ids = []
     counter = 0
     last_id = ""
 
@@ -44,11 +44,7 @@ def get_product_list(base_url, headers):
             break
 
         for item in items:
-            product_list.append({
-                "offer_id": item["offer_id"],
-                "product_id": item["product_id"],
-                "sku": item["sku"]
-            })
+            product_ids.append(str(item["product_id"]))
 
         last_id = data["result"]["last_id"]
         counter += len(items)
@@ -56,14 +52,12 @@ def get_product_list(base_url, headers):
         if counter >= total_items:
             break
 
-    return product_list
+    return product_ids
 
 
-def get_product_details(product_list, base_url, headers):
+def get_product_details(product_ids, base_url, headers):
     endpoint = "/v3/product/info/list"
     url = base_url + endpoint
-
-    product_ids = [str(item["product_id"]) for item in product_list]
 
     batch_size = 1000
     final_data = []
