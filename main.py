@@ -18,11 +18,9 @@ from ozon_functions import (
 )
 
 
-def choose_period(mode, since=None, to=None, now=None):
+def choose_period(mode, since=None, to=None):
     """Возвращает границы периода в UTC в формате для Ozon API."""
-    now = now or datetime.now(timezone.utc)
-    now = now.astimezone(timezone.utc).replace(microsecond=0)
-    earliest = now - timedelta(days=365)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
 
     if mode in ("regular", "year"):
         if since is not None or to is not None:
@@ -41,8 +39,6 @@ def choose_period(mode, since=None, to=None, now=None):
             raise ValueError("Укажите часовой пояс для обеих дат, например +03:00 или Z")
         start = start.astimezone(timezone.utc)
         end = end.astimezone(timezone.utc)
-        if start < earliest:
-            raise ValueError("Начало периода не может быть раньше последних 365 дней")
         if end > now:
             raise ValueError("Конец периода не может быть в будущем")
         if start >= end:
