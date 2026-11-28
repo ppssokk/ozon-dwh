@@ -1,5 +1,5 @@
-
 """Точка запуска загрузки данных Ozon."""
+
 import os
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
@@ -66,7 +66,7 @@ SELLERS = {
 
 
 def get_seller_settings(seller):
-        return SELLERS[seller]
+    return SELLERS[seller]
 
 
 def get_headers(seller):
