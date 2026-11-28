@@ -68,10 +68,7 @@ SELLERS = {
 
 
 def get_seller_settings(seller):
-    try:
         return SELLERS[seller]
-    except KeyError as exc:
-        raise ValueError("Неизвестный продавец") from exc
 
 
 def get_headers(seller):
