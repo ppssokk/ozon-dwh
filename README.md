@@ -169,7 +169,8 @@ ozon_dwh/
 ├── dags/
 │   └── ozon_dwh_pipeline.py         # Основной DAG из 7 задач
 └── sql/
-    ├── 01_create_objects.sql       # Схемы, таблицы, ограничения и комментарии
+    ├── 01_create_objects.sql       # Схемы, таблицы и ограничения
+    ├── 01_comments.sql             # Описания таблиц и колонок. Выполнять после создания структуры
     ├── 02_load_products.sql        # raw → stg: каталог, SKU-источники, остатки
     ├── 03_load_postings.sql        # raw → stg: отправления и позиции
     ├── 04_load_assortment_performance.sql
