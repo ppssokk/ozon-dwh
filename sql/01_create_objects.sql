@@ -39,7 +39,10 @@ CREATE TABLE raw.products (
     load_run_id UUID
         CONSTRAINT nn_raw_products_load_run_id NOT NULL,
     CONSTRAINT pk_raw_products
-        PRIMARY KEY (raw_id)
+        PRIMARY KEY (raw_id),
+    CONSTRAINT fk_raw_products_load_run_id
+        FOREIGN KEY (load_run_id)
+        REFERENCES meta.load_runs (load_run_id)
 );
 
 CREATE TABLE raw.postings (
