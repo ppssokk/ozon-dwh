@@ -90,6 +90,25 @@ CREATE TABLE stg.products (
     CONSTRAINT fk_stg_products_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
 );
 
+
+
+CREATE TABLE stg.product_stocks (
+    product_id BIGINT CONSTRAINT nn_stg_product_stocks_product_id NOT NULL,
+    stock_position INTEGER CONSTRAINT nn_stg_product_stocks_stock_position NOT NULL,
+    sku BIGINT,
+    source TEXT,
+    present INTEGER,
+    reserved INTEGER,
+    source_raw_id BIGINT CONSTRAINT nn_stg_product_stocks_source_raw_id NOT NULL,
+    source_loaded_at TIMESTAMPTZ CONSTRAINT nn_stg_product_stocks_source_loaded_at NOT NULL,
+    load_run_id UUID CONSTRAINT nn_stg_product_stocks_load_run_id NOT NULL,
+    CONSTRAINT pk_stg_product_stocks PRIMARY KEY (product_id, stock_position),
+    CONSTRAINT fk_stg_product_stocks_product_id FOREIGN KEY (product_id) REFERENCES stg.products (product_id),
+    CONSTRAINT fk_stg_product_stocks_source_raw_id FOREIGN KEY (source_raw_id) REFERENCES raw.products (raw_id),
+    CONSTRAINT fk_stg_product_stocks_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
+);
+
+
 CREATE TABLE stg.product_sources (
     product_id BIGINT CONSTRAINT nn_stg_product_sources_product_id NOT NULL,
     source_position INTEGER CONSTRAINT nn_stg_product_sources_source_position NOT NULL,
@@ -103,6 +122,7 @@ CREATE TABLE stg.product_sources (
     CONSTRAINT fk_stg_product_sources_source_raw_id FOREIGN KEY (source_raw_id) REFERENCES raw.products (raw_id),
     CONSTRAINT fk_stg_product_sources_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
 );
+
 
 CREATE TABLE stg.postings (
     scheme TEXT CONSTRAINT nn_stg_postings_scheme NOT NULL,
@@ -124,21 +144,6 @@ CREATE TABLE stg.postings (
     CONSTRAINT fk_stg_postings_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
 );
 
-CREATE TABLE stg.product_stocks (
-    product_id BIGINT CONSTRAINT nn_stg_product_stocks_product_id NOT NULL,
-    stock_position INTEGER CONSTRAINT nn_stg_product_stocks_stock_position NOT NULL,
-    sku BIGINT,
-    source TEXT,
-    present INTEGER,
-    reserved INTEGER,
-    source_raw_id BIGINT CONSTRAINT nn_stg_product_stocks_source_raw_id NOT NULL,
-    source_loaded_at TIMESTAMPTZ CONSTRAINT nn_stg_product_stocks_source_loaded_at NOT NULL,
-    load_run_id UUID CONSTRAINT nn_stg_product_stocks_load_run_id NOT NULL,
-    CONSTRAINT pk_stg_product_stocks PRIMARY KEY (product_id, stock_position),
-    CONSTRAINT fk_stg_product_stocks_product_id FOREIGN KEY (product_id) REFERENCES stg.products (product_id),
-    CONSTRAINT fk_stg_product_stocks_source_raw_id FOREIGN KEY (source_raw_id) REFERENCES raw.products (raw_id),
-    CONSTRAINT fk_stg_product_stocks_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
-);
 
 CREATE TABLE stg.posting_items (
     scheme TEXT CONSTRAINT nn_stg_posting_items_scheme NOT NULL,
