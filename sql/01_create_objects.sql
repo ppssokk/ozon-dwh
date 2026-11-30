@@ -3,8 +3,8 @@
 -- Слои: raw — исходные данные; meta — журнал; stg — подготовленные данные; marts — витрины.
 -- Ограничения: pk_ — ключ; nn_ — NOT NULL; fk_ — связь; chk_ — CHECK; uq_ — уникальность.
 -- Полное оглавление текущей версии:
--- 1. raw.products — исходные ответы API о товарах; повторные состояния сохраняются.
--- 2. meta.load_runs — журнал загрузок: время, статус, счётчики и ошибка.
+-- 1. meta.load_runs — журнал загрузок: время, статус, счётчики и ошибка.
+-- 2. raw.products — исходные ответы API о товарах; повторные состояния сохраняются.
 -- 3. raw.postings — исходные ответы API об отправлениях FBO и FBS.
 -- 4. stg.products — актуальный каталог; одна строка на товар.
 -- 5. stg.product_sources — все SKU товара из массива sources.
@@ -16,69 +16,8 @@
 -- 11. marts.posting_control — контроль состояния и обработки отправлений.
 -- Ниже отмечены группы полей, техническое происхождение данных и ограничения.
 
--- 1. RAW.PRODUCTS — исходные состояния товаров.
-CREATE SCHEMA IF NOT EXISTS raw;
 
-CREATE TABLE raw.products (
-    -- Технический номер исходной строки.
-    raw_id BIGSERIAL
-        CONSTRAINT nn_raw_products_raw_id NOT NULL,
-    -- Идентификатор товара и полный исходный JSON.
-    product_id BIGINT
-        CONSTRAINT nn_raw_products_product_id NOT NULL,
-    payload JSONB
-        CONSTRAINT nn_raw_products_payload NOT NULL,
-    -- Время получения и запуск загрузки.
-    loaded_at TIMESTAMPTZ
-        CONSTRAINT nn_raw_products_loaded_at NOT NULL,
-    load_run_id UUID
-        CONSTRAINT nn_raw_products_load_run_id NOT NULL,
-    -- Первичный ключ и ограничения.
-    CONSTRAINT pk_raw_products
-        PRIMARY KEY (raw_id)
-);
-
--- Описания ограничений raw.products.
-COMMENT ON CONSTRAINT pk_raw_products ON raw.products
-IS 'pk_ — PRIMARY KEY. Уникальный технический идентификатор строки raw.';
-
-COMMENT ON CONSTRAINT nn_raw_products_raw_id ON raw.products
-IS 'nn_ — NOT NULL. Технический идентификатор строки обязателен.';
-
-COMMENT ON CONSTRAINT nn_raw_products_product_id ON raw.products
-IS 'nn_ — NOT NULL. Идентификатор товара Ozon обязателен; повторы допускаются.';
-
-COMMENT ON CONSTRAINT nn_raw_products_payload ON raw.products
-IS 'nn_ — NOT NULL. Исходный JSON-объект товара обязателен.';
-
-COMMENT ON CONSTRAINT nn_raw_products_loaded_at ON raw.products
-IS 'nn_ — NOT NULL. Время получения данных обязательно.';
-
-COMMENT ON CONSTRAINT nn_raw_products_load_run_id ON raw.products
-IS 'nn_ — NOT NULL. Идентификатор запуска загрузки обязателен.';
-
--- Описания колонок raw.products.
-COMMENT ON COLUMN raw.products.raw_id
-IS 'Технический идентификатор строки. Генерируется PostgreSQL автоматически.';
-
-COMMENT ON COLUMN raw.products.product_id
-IS 'Идентификатор товара Ozon: поле id из ответа /v3/product/info/list. Повторы допускаются.';
-
-COMMENT ON COLUMN raw.products.payload
-IS 'Полный исходный JSON-объект одного товара, включая вложенные объекты и массивы.';
-
-COMMENT ON COLUMN raw.products.loaded_at
-IS 'Дата и время получения ответа API с данными товара.';
-
-COMMENT ON COLUMN raw.products.load_run_id
-IS 'Идентификатор запуска загрузки, в рамках которого получена запись. Ссылка на meta.load_runs.';
-
--- Описание таблицы raw.products.
-COMMENT ON TABLE raw.products
-IS 'Исходные данные товаров Ozon. Каждая загрузка добавляет новые строки; сохраняются повторные состояния товаров без очистки исходного JSON.';
-
-
--- 2. META.LOAD_RUNS — журнал запусков загрузки.
+-- 1. META.LOAD_RUNS — журнал запусков загрузки.
 CREATE SCHEMA IF NOT EXISTS meta;
 
 CREATE TABLE meta.load_runs (
@@ -155,6 +94,67 @@ IS 'chk_ — CHECK. Допускает только статусы running, succ
 COMMENT ON CONSTRAINT chk_meta_load_runs_time_order ON meta.load_runs
 IS 'chk_ — CHECK. Время завершения не может быть раньше времени начала; NULL допускается.';
 
+
+-- 2. RAW.PRODUCTS — исходные состояния товаров.
+CREATE SCHEMA IF NOT EXISTS raw;
+
+CREATE TABLE raw.products (
+    -- Технический номер исходной строки.
+    raw_id BIGSERIAL
+        CONSTRAINT nn_raw_products_raw_id NOT NULL,
+    -- Идентификатор товара и полный исходный JSON.
+    product_id BIGINT
+        CONSTRAINT nn_raw_products_product_id NOT NULL,
+    payload JSONB
+        CONSTRAINT nn_raw_products_payload NOT NULL,
+    -- Время получения и запуск загрузки.
+    loaded_at TIMESTAMPTZ
+        CONSTRAINT nn_raw_products_loaded_at NOT NULL,
+    load_run_id UUID
+        CONSTRAINT nn_raw_products_load_run_id NOT NULL,
+    -- Первичный ключ и ограничения.
+    CONSTRAINT pk_raw_products
+        PRIMARY KEY (raw_id)
+);
+
+-- Описания ограничений raw.products.
+COMMENT ON CONSTRAINT pk_raw_products ON raw.products
+IS 'pk_ — PRIMARY KEY. Уникальный технический идентификатор строки raw.';
+
+COMMENT ON CONSTRAINT nn_raw_products_raw_id ON raw.products
+IS 'nn_ — NOT NULL. Технический идентификатор строки обязателен.';
+
+COMMENT ON CONSTRAINT nn_raw_products_product_id ON raw.products
+IS 'nn_ — NOT NULL. Идентификатор товара Ozon обязателен; повторы допускаются.';
+
+COMMENT ON CONSTRAINT nn_raw_products_payload ON raw.products
+IS 'nn_ — NOT NULL. Исходный JSON-объект товара обязателен.';
+
+COMMENT ON CONSTRAINT nn_raw_products_loaded_at ON raw.products
+IS 'nn_ — NOT NULL. Время получения данных обязательно.';
+
+COMMENT ON CONSTRAINT nn_raw_products_load_run_id ON raw.products
+IS 'nn_ — NOT NULL. Идентификатор запуска загрузки обязателен.';
+
+-- Описания колонок raw.products.
+COMMENT ON COLUMN raw.products.raw_id
+IS 'Технический идентификатор строки. Генерируется PostgreSQL автоматически.';
+
+COMMENT ON COLUMN raw.products.product_id
+IS 'Идентификатор товара Ozon: поле id из ответа /v3/product/info/list. Повторы допускаются.';
+
+COMMENT ON COLUMN raw.products.payload
+IS 'Полный исходный JSON-объект одного товара, включая вложенные объекты и массивы.';
+
+COMMENT ON COLUMN raw.products.loaded_at
+IS 'Дата и время получения ответа API с данными товара.';
+
+COMMENT ON COLUMN raw.products.load_run_id
+IS 'Идентификатор запуска загрузки, в рамках которого получена запись. Ссылка на meta.load_runs.';
+
+-- Описание таблицы raw.products.
+COMMENT ON TABLE raw.products
+IS 'Исходные данные товаров Ozon. Каждая загрузка добавляет новые строки; сохраняются повторные состояния товаров без очистки исходного JSON.';
 
 -- 3. RAW.POSTINGS — исходные отправления FBO и FBS.
 CREATE TABLE raw.postings (
