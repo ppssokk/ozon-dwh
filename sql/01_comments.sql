@@ -80,21 +80,15 @@ COMMENT ON COLUMN stg.products.load_run_id
 IS 'Идентификатор выгрузки, принесшей исходные данные. Источник: raw.products.load_run_id.';
 
 COMMENT ON TABLE stg.product_sources
-IS 'Актуальные соответствия товаров и их SKU из payload.sources. Одна строка на элемент массива sources одного товара.';
+IS 'Справочник известных SKU товаров Ozon для сопоставления позиций отправлений с каталогом. Одна строка на сочетание товара, SKU и схемы.';
 COMMENT ON COLUMN stg.product_sources.product_id
-IS 'Идентификатор товара Ozon, которому принадлежит элемент sources.';
-COMMENT ON COLUMN stg.product_sources.source_position
-IS 'Порядковый номер элемента в массиве payload.sources, начиная с 1. Может изменяться между выгрузками.';
+IS 'Идентификатор товара из stg.products.';
 COMMENT ON COLUMN stg.product_sources.sku
-IS 'SKU товара из payload.sources[].sku. Уникальность в таблице не предполагается.';
+IS 'SKU товара из payload.sku или payload.sources[].sku.';
 COMMENT ON COLUMN stg.product_sources.source
-IS 'Источник SKU из payload.sources[].source. Например, sds или fbo.';
+IS 'Схема SKU из payload.sources[].source. NULL, если схема не указана.';
 COMMENT ON COLUMN stg.product_sources.source_raw_id
-IS 'Идентификатор исходной строки raw.products.raw_id, из которой извлечён элемент sources.';
-COMMENT ON COLUMN stg.product_sources.source_loaded_at
-IS 'Время получения исходных данных. Источник: raw.products.loaded_at.';
-COMMENT ON COLUMN stg.product_sources.load_run_id
-IS 'Идентификатор выгрузки исходных данных. Источник: raw.products.load_run_id.';
+IS 'Идентификатор снимка в raw.products, в котором найдено соответствие.';
 
 COMMENT ON TABLE stg.postings
 IS 'Актуальные подготовленные сведения об отправлениях Ozon. Одна строка на сочетание схемы работы и номера отправления.';
