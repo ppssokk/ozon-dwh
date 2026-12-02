@@ -84,7 +84,7 @@ IS 'Справочник известных SKU товаров Ozon для со�
 COMMENT ON COLUMN stg.product_sources.product_id
 IS 'Идентификатор товара из stg.products.';
 COMMENT ON COLUMN stg.product_sources.sku
-IS 'SKU товара из payload.sku или payload.sources[].sku.';
+IS 'SKU товара из payload.sources[].sku.';
 COMMENT ON COLUMN stg.product_sources.source
 IS 'Схема SKU из payload.sources[].source. NULL, если схема не указана.';
 COMMENT ON COLUMN stg.product_sources.source_raw_id

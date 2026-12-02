@@ -99,32 +99,22 @@ ON CONFLICT (product_id) DO UPDATE SET
     source_loaded_at = EXCLUDED.source_loaded_at,
     load_run_id = EXCLUDED.load_run_id;
 
--- 4. Источники SKU: заменяем набор только у товаров из tmp_products.
-DELETE FROM stg.product_sources AS s
-USING tmp_products AS t
-WHERE s.product_id = t.product_id;
-
--- WITH ORDINALITY нумерует элементы массива с 1.
--- Повторяющиеся SKU сохраняются как отдельные исходные элементы массива.
-INSERT INTO stg.product_sources (
-    product_id,
-    source_position,
-    sku,
-    source,
-    source_raw_id,
-    source_loaded_at,
-    load_run_id
-)
+-- 4. Справочник SKU из массива sources.
+INSERT INTO stg.product_sources (product_id, sku, source, source_raw_id)
 SELECT
-    t.product_id,
-    s.position::INTEGER,
-    NULLIF(BTRIM(s.item ->> 'sku'), '')::BIGINT,
-    s.item ->> 'source',
-    t.source_raw_id,
-    t.source_loaded_at,
-    t.load_run_id
-FROM tmp_products AS t
-CROSS JOIN LATERAL jsonb_array_elements(t.payload -> 'sources') WITH ORDINALITY AS s(item, position);
+    r.product_id,
+    NULLIF(BTRIM(s.item ->> 'sku'), '')::BIGINT AS sku,
+    s.item ->> 'source' AS source,
+    MIN(r.raw_id) AS source_raw_id
+FROM raw.products AS r
+JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
+CROSS JOIN LATERAL jsonb_array_elements(
+    NULLIF(r.payload -> 'sources', 'null'::JSONB)
+) AS s(item)
+WHERE m.status = 'success'
+  AND NULLIF(BTRIM(s.item ->> 'sku'), '') IS NOT NULL
+GROUP BY r.product_id, sku, source
+ON CONFLICT (product_id, sku, source) DO NOTHING;
 
 -- 5. Остатки: раскрываем отдельно от sources, чтобы строки не перемножались.
 DELETE FROM stg.product_stocks AS s
