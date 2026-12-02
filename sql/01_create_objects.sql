@@ -110,17 +110,16 @@ CREATE TABLE stg.product_stocks (
 
 
 CREATE TABLE stg.product_sources (
-    product_id BIGINT CONSTRAINT nn_stg_product_sources_product_id NOT NULL,
-    source_position INTEGER CONSTRAINT nn_stg_product_sources_source_position NOT NULL,
-    sku BIGINT,
+    product_id BIGINT NOT NULL,
+    sku BIGINT NOT NULL,
     source TEXT,
-    source_raw_id BIGINT CONSTRAINT nn_stg_product_sources_source_raw_id NOT NULL,
-    source_loaded_at TIMESTAMPTZ CONSTRAINT nn_stg_product_sources_source_loaded_at NOT NULL,
-    load_run_id UUID CONSTRAINT nn_stg_product_sources_load_run_id NOT NULL,
-    CONSTRAINT pk_stg_product_sources PRIMARY KEY (product_id, source_position),
-    CONSTRAINT fk_stg_product_sources_product_id FOREIGN KEY (product_id) REFERENCES stg.products (product_id),
-    CONSTRAINT fk_stg_product_sources_source_raw_id FOREIGN KEY (source_raw_id) REFERENCES raw.products (raw_id),
-    CONSTRAINT fk_stg_product_sources_load_run_id FOREIGN KEY (load_run_id) REFERENCES meta.load_runs (load_run_id)
+    source_raw_id BIGINT NOT NULL,
+    CONSTRAINT uq_stg_product_sources
+        UNIQUE NULLS NOT DISTINCT (product_id, sku, source),
+    CONSTRAINT fk_stg_product_sources_product_id
+        FOREIGN KEY (product_id) REFERENCES stg.products (product_id),
+    CONSTRAINT fk_stg_product_sources_source_raw_id
+        FOREIGN KEY (source_raw_id) REFERENCES raw.products (raw_id)
 );
 
 
