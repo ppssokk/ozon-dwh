@@ -35,6 +35,7 @@ def ozon_dwh_pipeline():
             raise ValueError("Для первой загрузки не задавайте свои даты: будет загружено 364 дня")
         from airflow.providers.postgres.hooks.postgres import PostgresHook
 
+        sql_dir = Path("/opt/airflow/sql")
         tables = (
             "raw.products", "raw.postings", "meta.load_runs",
             "stg.products", "stg.product_sources", "stg.product_stocks",
@@ -55,10 +56,14 @@ def ozon_dwh_pipeline():
                 elif present:
                     raise RuntimeError("В базе найдена только часть таблиц проекта; сначала проверь структуру")
                 else:
-                    sql = Path("/opt/airflow/sql/01_create_objects.sql").read_text(encoding="utf-8")
+                    sql = (sql_dir / "01_create_objects.sql").read_text(encoding="utf-8")
                     cursor.execute(sql)
                     print("Схемы и таблицы созданы")
+
+                comments_sql = (sql_dir / "01_comments.sql").read_text(encoding="utf-8")
+                cursor.execute(comments_sql)
             connection.commit()
+            print("Описания таблиц и колонок сохранены")
         except Exception:
             connection.rollback()
             raise
