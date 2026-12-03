@@ -102,12 +102,9 @@ WHERE i.scheme = t.scheme
 -- MIN применяется только к SKU, для которых найден ровно один различный product_id.
 WITH sku_map AS (
     SELECT
-        sku,
-        MIN(product_id) AS product_id
+        DISTINCT sku,
+        product_id
     FROM stg.product_sources
-    WHERE sku IS NOT NULL
-    GROUP BY sku
-    HAVING COUNT(DISTINCT product_id) = 1
 ), mapped_items AS (
     SELECT
         t.scheme,
