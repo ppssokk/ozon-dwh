@@ -1,17 +1,13 @@
 -- 04_load_assortment_performance.sql | PostgreSQL 18
--- stg.postings + stg.posting_items + stg.products -> marts.assortment_performance.
--- Выполнять файл целиком после обновления stg. При ошибке выполните ROLLBACK.
--- Периоды относятся к началу обработки отправления, статусы берём текущие.
+-- stg -> marts.assortment_performance (период по processing_started_at, статус актуальный).
 
--- 1. Общая транзакция и последовательное обновление витрины.
 BEGIN;
 
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
 LOCK TABLE marts.assortment_performance IN SHARE ROW EXCLUSIVE MODE;
 
--- 2. Последние 28 полных дней по МСК: обе даты включительно.
--- Предыдущий период примыкает к текущему и содержит столько же дней.
+-- Последние 28 полных дней по МСК и примыкающий предыдущий период
 CREATE TEMP TABLE tmp_assortment_period ON COMMIT DROP AS
 WITH parameters AS (
     SELECT
@@ -24,14 +20,13 @@ SELECT
     period_start - (period_end - period_start + 1) AS previous_period_start
 FROM parameters;
 
--- 3. Удаляем прежний результат только для выбранного периода.
--- Результаты остальных периодов сохраняются.
+-- Очистка пересчитываемого периода
 DELETE FROM marts.assortment_performance AS a
 USING tmp_assortment_period AS t
 WHERE a.period_start = t.period_start
   AND a.period_end = t.period_end;
 
--- 4. Собираем позиции обоих периодов и отмечаем текущий период.
+-- Позиции за оба периода
 WITH items_in_periods AS (
     SELECT
         i.scheme,
@@ -55,7 +50,7 @@ WITH items_in_periods AS (
     WHERE p.processing_started_at >= t.previous_period_start::TIMESTAMPTZ
       AND p.processing_started_at < (t.period_end + 1)::TIMESTAMPTZ
 ), item_labels AS (
-    -- Выбираем сведения из последней позиции каждого SKU, схемы и валюты.
+    -- Подписи из последней позиции каждого SKU
     SELECT DISTINCT ON (scheme, sku, currency_code)
         scheme,
         sku,
@@ -66,9 +61,7 @@ WITH items_in_periods AS (
     FROM items_in_periods
     ORDER BY scheme, sku, currency_code, processing_started_at DESC, source_loaded_at DESC, source_raw_id DESC, position_no DESC
 ), aggregated AS (
-    -- Группа существует, если SKU встречался хотя бы в одном из двух периодов.
-    -- FILTER ограничивает строки для конкретного показателя.
-    -- Если подходящих позиций нет, количество и сумма равны нулю.
+    -- Агрегация по схеме, SKU и валюте
     SELECT
         scheme,
         sku,
@@ -83,8 +76,7 @@ WITH items_in_periods AS (
     FROM items_in_periods
     GROUP BY scheme, sku, currency_code
 ), calculated AS (
-    -- Оконная сумма даёт общий результат по схеме и валюте выбранного периода.
-    -- NULLIF защищает деление на ноль: при нулевом знаменателе процент будет NULL.
+    -- Процентные метрики и доли
     SELECT
         a.*,
         100.0 * (ordered_units::NUMERIC - previous_ordered_units)
@@ -95,6 +87,7 @@ WITH items_in_periods AS (
             / NULLIF(delivered_units + cancelled_units, 0) AS cancelled_units_share_pct
     FROM aggregated AS a
 )
+-- Запись витрины
 INSERT INTO marts.assortment_performance (
     period_start,
     period_end,
@@ -143,6 +136,4 @@ JOIN item_labels AS l ON l.scheme = a.scheme
 LEFT JOIN stg.products AS p ON p.product_id = l.product_id
 CROSS JOIN tmp_assortment_period AS t;
 
--- 5. Фиксация результата и автоматическое удаление временной таблицы.
 COMMIT;
-

@@ -1,19 +1,13 @@
 -- 03_load_postings.sql | PostgreSQL 18
--- raw.postings -> stg.postings, stg.posting_items.
--- Выполнять файл целиком в одной сессии после 01_create_objects.sql и 02_load_products.sql.
--- При ошибке транзакция прерывается: выполните ROLLBACK перед повторным запуском.
--- Повторный запуск обновляет состояния; исходные данные raw не изменяются.
+-- raw.postings -> stg.postings, stg.posting_items (выполнять после 02_load_products.sql).
 
--- 1. Общая транзакция и блокировка параллельного изменения целевых таблиц.
 BEGIN;
 
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
 LOCK TABLE stg.postings, stg.posting_items IN SHARE ROW EXCLUSIVE MODE;
 
--- 2. Последний успешно загруженный payload каждого отправления FBO и FBS.
--- При одинаковом loaded_at выбираем строку с большим raw_id.
--- Временная таблица автоматически удаляется после COMMIT.
+-- Последний успешный снимок каждого отправления
 CREATE TEMP TABLE tmp_postings ON COMMIT DROP AS
 SELECT DISTINCT ON (r.scheme, r.posting_number)
     r.scheme,
@@ -27,9 +21,7 @@ JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
 WHERE m.status = 'success'
 ORDER BY r.scheme, r.posting_number, r.loaded_at DESC, r.raw_id DESC;
 
--- 3. Основные сведения: прямой маппинг и обновление по схеме и номеру отправления.
--- Пустые числовые значения и даты становятся NULL.
--- Отсутствующие поля одной из схем остаются NULL; даты друг другом не заменяем.
+-- Основные сведения об отправлениях
 WITH mapped_postings AS (
     SELECT
         scheme,
@@ -91,20 +83,21 @@ ON CONFLICT (scheme, posting_number) DO UPDATE SET
     source_loaded_at = EXCLUDED.source_loaded_at,
     load_run_id = EXCLUDED.load_run_id;
 
--- 4. Позиции: заменяем состав только у отправлений из tmp_postings.
+-- Перезапись позиций отправлений
 DELETE FROM stg.posting_items AS i
 USING tmp_postings AS t
 WHERE i.scheme = t.scheme
   AND i.posting_number = t.posting_number;
 
--- Один SKU может повторяться в источниках одного товара: сводим его к одной связи.
--- Если SKU связан с разными товарами, однозначной связи нет и product_id останется NULL.
--- MIN применяется только к SKU, для которых найден ровно один различный product_id.
+-- Маппинг SKU на product_id только при однозначном соответствии
 WITH sku_map AS (
     SELECT
-        DISTINCT sku,
-        product_id
+        sku,
+        MIN(product_id) AS product_id
     FROM stg.product_sources
+    WHERE sku IS NOT NULL
+    GROUP BY sku
+    HAVING COUNT(DISTINCT product_id) = 1
 ), mapped_items AS (
     SELECT
         t.scheme,
@@ -154,6 +147,4 @@ SELECT
 FROM mapped_items AS i
 LEFT JOIN sku_map AS m ON m.sku = i.sku;
 
--- 5. Фиксация результата и автоматическое удаление временной таблицы.
 COMMIT;
-

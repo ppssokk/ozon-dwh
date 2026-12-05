@@ -1,30 +1,22 @@
 -- 05_load_stock_overview.sql | PostgreSQL 18
--- Текущие остатки, сведения о товарах и количество заказанных единиц.
--- Выполнять после 04_load_assortment_performance.sql.
--- При ошибке выполнить ROLLBACK.
+-- stg + marts.assortment_performance -> marts.stock_overview (выполнять после 04).
 
--- 1. Начало транзакции и настройка времени.
 BEGIN;
 
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
--- Не допускаем одновременный пересчёт витрины двумя загрузчиками.
 LOCK TABLE marts.stock_overview IN SHARE ROW EXCLUSIVE MODE;
 
--- 2. Удаляем предыдущее состояние витрины.
--- При ошибке дальнейшего наполнения удаление тоже откатится.
+-- Полная перезапись витрины
 DELETE FROM marts.stock_overview;
 
--- 3. Подготавливаем остатки и показатели заказов.
+-- Период должен совпадать с 04_load_assortment_performance.sql
 WITH parameters AS (
-    -- Тот же период, который рассчитывает скрипт 04.
     SELECT
         NOW()::DATE - 28 AS period_start,
         NOW()::DATE - 1 AS period_end
 ), stock_totals AS (
-    -- Собираем остатки на уровне товара, SKU и схемы.
-    -- Если несколько элементов относятся к одному сочетанию, складываем их.
-    -- SUM сохраняет NULL, если все исходные значения неизвестны.
+    -- Суммарные остатки по товару, SKU и схеме
     SELECT
         product_id,
         sku,
@@ -36,8 +28,7 @@ WITH parameters AS (
     WHERE UPPER(source) IN ('FBO', 'FBS')
     GROUP BY product_id, sku, UPPER(source)
 ), ordered_totals AS (
-    -- Суммируем заказанные единицы по SKU и схеме независимо от валюты.
-    -- Денежные показатели в эту витрину не переносим.
+    -- Заказанные единицы за 28 дней без разбивки по валютам
     SELECT
         a.sku,
         a.scheme,
@@ -87,5 +78,4 @@ LEFT JOIN ordered_totals AS o
    AND o.scheme = s.scheme
 CROSS JOIN parameters AS t;
 
--- 4. Фиксация нового состояния витрины.
 COMMIT;

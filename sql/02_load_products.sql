@@ -1,19 +1,13 @@
 -- 02_load_products.sql | PostgreSQL 18
 -- raw.products -> stg.products, stg.product_sources, stg.product_stocks.
--- Выполнять файл целиком в одной сессии после 01_create_objects.sql.
--- При ошибке транзакция прерывается: выполните ROLLBACK перед повторным запуском.
--- Повторный запуск обновляет состояния; исходные данные raw не изменяются.
 
--- 1. Общая транзакция и блокировка параллельного изменения целевых таблиц.
 BEGIN;
 
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
 LOCK TABLE stg.products, stg.product_sources, stg.product_stocks IN SHARE ROW EXCLUSIVE MODE;
 
--- 2. Последний успешно загруженный payload каждого товара.
--- При одинаковом loaded_at выбираем строку с большим raw_id.
--- Временная таблица автоматически удаляется после COMMIT.
+-- Последний успешный снимок каждого товара
 CREATE TEMP TABLE tmp_products ON COMMIT DROP AS
 SELECT DISTINCT ON (r.product_id)
     r.product_id,
@@ -26,9 +20,7 @@ JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
 WHERE m.status = 'success'
 ORDER BY r.product_id, r.loaded_at DESC, r.raw_id DESC;
 
--- 3. Основные сведения: извлечение, приведение типов и обновление по product_id.
--- Пустые числовые значения и даты становятся NULL; 0 и false сохраняются.
--- Артикул, название и обозначения Ozon сохраняем без изменения текста.
+-- Основные сведения о товарах
 WITH mapped_products AS (
     SELECT
         product_id,
@@ -99,7 +91,7 @@ ON CONFLICT (product_id) DO UPDATE SET
     source_loaded_at = EXCLUDED.source_loaded_at,
     load_run_id = EXCLUDED.load_run_id;
 
--- 4. Справочник SKU из массива sources.
+-- Накопительный справочник SKU из всей истории raw.products
 INSERT INTO stg.product_sources (product_id, sku, source, source_raw_id)
 SELECT
     r.product_id,
@@ -116,7 +108,7 @@ WHERE m.status = 'success'
 GROUP BY r.product_id, sku, source
 ON CONFLICT (product_id, sku, source) DO NOTHING;
 
--- 5. Остатки: раскрываем отдельно от sources, чтобы строки не перемножались.
+-- Остатки (раскрываются отдельно от sources, чтобы не множить строки)
 DELETE FROM stg.product_stocks AS s
 USING tmp_products AS t
 WHERE s.product_id = t.product_id;
@@ -145,5 +137,4 @@ SELECT
 FROM tmp_products AS t
 CROSS JOIN LATERAL jsonb_array_elements(t.payload #> '{stocks,stocks}') WITH ORDINALITY AS s(item, position);
 
--- 6. Фиксация результата и автоматическое удаление временных таблиц.
 COMMIT;

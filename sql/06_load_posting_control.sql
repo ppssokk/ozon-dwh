@@ -1,23 +1,17 @@
 -- 06_load_posting_control.sql | PostgreSQL 18
--- Состояние отправлений, состав и длительности обработки.
--- Выполнять после 03_load_postings.sql.
--- При ошибке выполнить ROLLBACK.
+-- stg.postings + stg.posting_items -> marts.posting_control (выполнять после 03).
 
--- 1. Начало транзакции и настройка времени.
 BEGIN;
 
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
--- Не допускаем одновременный пересчёт витрины двумя загрузчиками.
 LOCK TABLE marts.posting_control IN SHARE ROW EXCLUSIVE MODE;
 
--- 2. Удаляем предыдущее состояние витрины.
--- При ошибке дальнейшего наполнения удаление тоже откатится.
+-- Полная перезапись витрины
 DELETE FROM marts.posting_control;
 
--- 3. Собираем состав отправлений и определяем завершённость.
+-- Состав отправлений
 WITH item_totals AS (
-    -- Одна строка на отправление.
     SELECT
         scheme,
         posting_number,
@@ -26,7 +20,7 @@ WITH item_totals AS (
     FROM stg.posting_items
     GROUP BY scheme, posting_number
 ), posting_states AS (
-    -- При отсутствии статуса завершённость остаётся неизвестной.
+    -- Признак незавершённости
     SELECT
         p.*,
         CASE
@@ -39,6 +33,7 @@ WITH item_totals AS (
         END AS is_unfinished
     FROM stg.postings AS p
 )
+-- Запись витрины (handoff и просрочка отгрузки считаются только для FBS)
 INSERT INTO marts.posting_control (
     scheme,
     posting_number,
@@ -71,8 +66,6 @@ SELECT
     i.positions_count,
     i.total_units,
     p.is_unfinished,
-    -- EXTRACT(EPOCH FROM интервал) возвращает длительность в секундах.
-    -- Делим на 3600, чтобы получить часы.
     CASE
         WHEN p.is_unfinished THEN
             (
@@ -81,8 +74,6 @@ SELECT
             )::NUMERIC(18,3)
         ELSE NULL
     END AS unfinished_age_hours,
-    -- Передача в доставку рассчитывается только для FBS.
-    -- При отсутствии одной из дат результат автоматически будет NULL.
     CASE
         WHEN p.scheme = 'FBS' THEN
             (
@@ -91,8 +82,6 @@ SELECT
             )::NUMERIC(18,3)
         ELSE NULL
     END AS handoff_duration_hours,
-    -- Признак ожидания после рекомендуемой даты отгрузки.
-    -- BOOLEAN сохраняет NULL, если данных недостаточно для определения.
     CASE
         WHEN p.scheme = 'FBS' THEN
             p.is_unfinished
@@ -107,5 +96,4 @@ LEFT JOIN item_totals AS i
     ON i.scheme = p.scheme
    AND i.posting_number = p.posting_number;
 
--- 4. Фиксация нового состояния витрины.
 COMMIT;
