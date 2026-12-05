@@ -80,7 +80,7 @@ COMMENT ON COLUMN stg.posting_items.posting_number IS 'Номер отправл
 COMMENT ON COLUMN stg.posting_items.position_no IS 'Порядковый номер позиции в массиве payload.products (с 1).';
 COMMENT ON COLUMN stg.posting_items.sku IS 'SKU позиции (payload.products[].sku).';
 COMMENT ON COLUMN stg.posting_items.offer_id IS 'Артикул продавца на момент заказа (payload.products[].offer_id).';
-COMMENT ON COLUMN stg.posting_items.product_id IS 'product_id из stg.product_sources по SKU; NULL, если SKU не найден или неоднозначен.';
+COMMENT ON COLUMN stg.posting_items.product_id IS 'product_id из stg.product_sources по SKU; NULL, если SKU не найден.';
 COMMENT ON COLUMN stg.posting_items.product_name IS 'Название товара на момент заказа (payload.products[].name).';
 COMMENT ON COLUMN stg.posting_items.quantity IS 'Количество единиц в позиции.';
 COMMENT ON COLUMN stg.posting_items.unit_price IS 'Фактическая цена единицы в отправлении (payload.products[].price.amount).';
