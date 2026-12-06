@@ -10,11 +10,15 @@ LOCK TABLE marts.stock_overview IN SHARE ROW EXCLUSIVE MODE;
 -- Полная перезапись витрины
 DELETE FROM marts.stock_overview;
 
--- Период должен совпадать с 04_load_assortment_performance.sql
+-- Период берётся из последнего расчёта marts.assortment_performance
 WITH parameters AS (
     SELECT
-        NOW()::DATE - 28 AS period_start,
-        NOW()::DATE - 1 AS period_end
+        period_end - 27 AS period_start,
+        period_end
+    FROM (
+        SELECT COALESCE(MAX(period_end), NOW()::DATE - 1) AS period_end
+        FROM marts.assortment_performance
+    ) AS p
 ), stock_totals AS (
     -- Суммарные остатки по товару, SKU и схеме
     SELECT
