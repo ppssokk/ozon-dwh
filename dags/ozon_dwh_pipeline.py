@@ -81,7 +81,11 @@ def ozon_dwh_pipeline():
         mode = "year" if params["initialize"] else params["mode"]
         main(mode=mode, since=params["since"], to=params["to"], seller=params["seller"])
 
-    @task
+    @task(
+        retries=1,
+        retry_delay=timedelta(minutes=1),
+        execution_timeout=timedelta(minutes=30),
+    )
     def execute_sql(filename):
         # Каждый SQL-файл содержит собственные BEGIN и COMMIT.
         from airflow.providers.postgres.hooks.postgres import PostgresHook
