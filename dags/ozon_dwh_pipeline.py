@@ -1,5 +1,5 @@
 """Ручной запуск загрузки Ozon и обновления хранилища."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from airflow.sdk import Param, dag, get_current_context, task
@@ -67,7 +67,11 @@ def ozon_dwh_pipeline():
         finally:
             connection.close()
 
-    @task
+    @task(
+        retries=2,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(hours=2),
+    )
     def load_raw():
         # main.py импортируем внутри задачи: он смонтирован только в контейнер scheduler.
         from main import main
