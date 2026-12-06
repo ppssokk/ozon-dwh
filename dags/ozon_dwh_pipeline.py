@@ -55,7 +55,8 @@ def ozon_dwh_pipeline():
                     cursor.execute((sql_dir / "01_create_objects.sql").read_text(encoding="utf-8"))
                     print("Таблицы созданы")
                 elif len(present) < len(tables):
-                    raise RuntimeError("Найдена часть таблиц")
+                    missing = ", ".join(t for t in tables if t not in present)
+                    raise RuntimeError(f"Найдена часть таблиц, отсутствуют: {missing}")
 
                 comments_sql = (sql_dir / "01_comments.sql").read_text(encoding="utf-8")
                 cursor.execute(comments_sql)
