@@ -51,14 +51,11 @@ def ozon_dwh_pipeline():
                     cursor.execute("SELECT to_regclass(%s)", (table,))
                     if cursor.fetchone()[0] is not None:
                         present.append(table)
-                if len(present) == len(tables):
-                    print("Все таблицы уже существуют; создание пропущено")
-                elif present:
-                    raise RuntimeError("В базе найдена только часть таблиц проекта; сначала проверь структуру")
-                else:
-                    sql = (sql_dir / "01_create_objects.sql").read_text(encoding="utf-8")
-                    cursor.execute(sql)
-                    print("Схемы и таблицы созданы")
+                if not present:
+                    cursor.execute((sql_dir / "01_create_objects.sql").read_text(encoding="utf-8"))
+                    print("Таблицы созданы")
+                elif len(present) < len(tables):
+                    raise RuntimeError("Найдена часть таблиц")
 
                 comments_sql = (sql_dir / "01_comments.sql").read_text(encoding="utf-8")
                 cursor.execute(comments_sql)
