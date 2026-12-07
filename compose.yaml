@@ -25,7 +25,8 @@ services:
       retries: 5
 
   airflow_init:
-    image: apache/airflow:3.3.2
+    build: .
+    image: ozon-dwh-airflow:3.3.2
     command: db migrate
     environment:
       AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY}"
@@ -35,7 +36,8 @@ services:
         condition: service_healthy
 
   airflow_dag_processor:
-    image: apache/airflow:3.3.2
+    build: .
+    image: ozon-dwh-airflow:3.3.2
     command: dag-processor
     environment:
       AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY}"
@@ -50,7 +52,8 @@ services:
       - ./logs:/opt/airflow/logs
 
   airflow_api:
-    image: apache/airflow:3.3.2
+    build: .
+    image: ozon-dwh-airflow:3.3.2
     command: api-server
     environment:
       AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY}"
@@ -74,7 +77,8 @@ services:
       - ./logs:/opt/airflow/logs
 
   airflow_scheduler:
-    image: apache/airflow:3.3.2
+    build: .
+    image: ozon-dwh-airflow:3.3.2
     command: scheduler
     environment:
       PYTHONPATH: /opt/airflow/project
