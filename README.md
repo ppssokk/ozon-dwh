@@ -132,7 +132,7 @@ flowchart TD
 | `mode=year` | Отправления за последние 364 дня |
 | `mode=custom` | Произвольный период `since` и `to` в ISO 8601 с часовым поясом |
 
-Для `custom` валидируются порядок дат, отсутствие будущих дат и ограничение длины периода (до 364 дней). При частично созданной схеме БД `prepare_schema` останавливается с ошибкой. DAG запускается вручную (`schedule=None`, `catchup=False`, `max_active_runs=1`).
+Для `custom` валидируются порядок дат, отсутствие будущих дат и ограничение длины периода (до 364 дней). При частично созданной схеме БД `prepare_schema` останавливается с ошибкой и выводит список отсутствующих таблиц. Для `load_raw` настроены 2 ретрая и таймаут 2 часа, для SQL-задач — 1 ретрай и таймаут 30 минут. DAG запускается вручную (`schedule=None`, `catchup=False`, `max_active_runs=1`).
 
 ## Два продавца — один пайплайн
 
@@ -149,9 +149,11 @@ flowchart TD
 
 ```text
 ozon_dwh/
+├── Dockerfile                      # Образ Airflow 3.3.2 с зафиксированными зависимостями
+├── requirements.txt                # Версии Python-пакетов
+├── compose.yaml                    # PostgreSQL 18, Airflow 3.3.2 и метабаза Airflow (PostgreSQL 17)
 ├── main.py                         # Параметры запуска, продавцы, периоды и сценарий загрузки
 ├── ozon_functions.py               # Ozon Seller API, пагинация, COPY FROM STDIN и журнал загрузок
-├── compose.yaml                    # PostgreSQL 18, Airflow 3.3.2 и метабаза Airflow (PostgreSQL 17)
 ├── dags/
 │   └── ozon_dwh_pipeline.py        # DAG из 7 задач
 └── sql/
@@ -169,7 +171,7 @@ ozon_dwh/
 Нужны Docker с Compose и собственные ключи Ozon Seller API. В `.env` (по шаблону `.env.example`) задаются `POSTGRES_PASSWORD`, `AIRFLOW_DB_PASSWORD`, `AIRFLOW_FERNET_KEY`, `AIRFLOW_JWT_SECRET`, `OZON_CLIENT_ID` и `OZON_API_KEY` (для второго продавца — `OZON_CLIENT_ID_2` и `OZON_API_KEY_2`).
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
