@@ -105,6 +105,129 @@ def ozon_dwh_pipeline():
             connection.close()
         print(f"Выполнен SQL-файл: {filename}")
 
+    @task(
+        retries=0,
+        execution_timeout=timedelta(minutes=5),
+    )
+    def dq_checks():
+        from airflow.providers.postgres.hooks.postgres import PostgresHook
+        from main import get_seller_settings
+
+        checks = (
+            (
+                "posting_control_row_count",
+                """
+                SELECT ABS(
+                    (SELECT COUNT(*) FROM stg.postings)
+                    - (SELECT COUNT(*) FROM marts.posting_control)
+                )
+                """,
+            ),
+            (
+                "posting_control_items_present",
+                """
+                SELECT COUNT(*)
+                FROM marts.posting_control
+                WHERE positions_count IS NULL
+                   OR positions_count <= 0
+                   OR total_units IS NULL
+                   OR total_units <= 0
+                """,
+            ),
+            (
+                "assortment_units_reconciliation",
+                """
+                WITH latest_period AS (
+                    SELECT period_start, period_end
+                    FROM marts.assortment_performance
+                    ORDER BY period_end DESC, period_start DESC
+                    LIMIT 1
+                )
+                SELECT ABS(
+                    COALESCE((
+                        SELECT SUM(a.ordered_units)
+                        FROM marts.assortment_performance AS a
+                        JOIN latest_period AS lp
+                          ON a.period_start = lp.period_start
+                         AND a.period_end = lp.period_end
+                    ), 0)
+                    - COALESCE((
+                        SELECT SUM(i.quantity)
+                        FROM stg.posting_items AS i
+                        JOIN stg.postings AS p
+                          ON p.scheme = i.scheme
+                         AND p.posting_number = i.posting_number
+                        JOIN latest_period AS lp ON TRUE
+                        WHERE p.processing_started_at >= lp.period_start::TIMESTAMPTZ
+                          AND p.processing_started_at < (lp.period_end + 1)::TIMESTAMPTZ
+                    ), 0)
+                )
+                """,
+            ),
+            (
+                "assortment_status_balance",
+                """
+                SELECT COUNT(*)
+                FROM marts.assortment_performance
+                WHERE delivered_units + cancelled_units + other_units <> ordered_units
+                   OR ordered_units IS NULL
+                   OR delivered_units IS NULL
+                   OR cancelled_units IS NULL
+                   OR other_units IS NULL
+                """,
+            ),
+            (
+                "stock_overview_period_sync",
+                """
+                SELECT COUNT(*)
+                FROM marts.stock_overview AS s
+                CROSS JOIN (
+                    SELECT MAX(period_end) AS max_end
+                    FROM marts.assortment_performance
+                ) AS a
+                WHERE a.max_end IS NOT NULL
+                  AND s.period_end <> a.max_end
+                """,
+            ),
+            (
+                "stock_overview_present_reconciliation",
+                """
+                SELECT ABS(
+                    COALESCE((
+                        SELECT SUM(present)
+                        FROM stg.product_stocks
+                        WHERE UPPER(source) IN ('FBO', 'FBS')
+                    ), 0)
+                    - COALESCE((
+                        SELECT SUM(present)
+                        FROM marts.stock_overview
+                    ), 0)
+                )
+                """,
+            ),
+        )
+
+        params = get_current_context()["params"]
+        connection_id = get_seller_settings(params["seller"])["connection_id"]
+        hook = PostgresHook(postgres_conn_id=connection_id)
+        connection = hook.get_conn()
+        failed = []
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET TIME ZONE 'Europe/Moscow'")
+                for name, query in checks:
+                    cursor.execute(query)
+                    value = cursor.fetchone()[0]
+                    status = "OK" if value == 0 else "FAIL"
+                    print(f"[{status}] {name}: {value}")
+                    if value != 0:
+                        failed.append(f"{name}={value}")
+        finally:
+            connection.close()
+
+        if failed:
+            raise RuntimeError("Провалены проверки качества данных: " + ", ".join(failed))
+
     schema = prepare_schema()
     raw = load_raw()
     products = execute_sql.override(task_id="load_stg_products")("02_load_products.sql")
@@ -112,9 +235,10 @@ def ozon_dwh_pipeline():
     assortment = execute_sql.override(task_id="load_assortment_performance")("04_load_assortment_performance.sql")
     stock = execute_sql.override(task_id="load_stock_overview")("05_load_stock_overview.sql")
     posting_control = execute_sql.override(task_id="load_posting_control")("06_load_posting_control.sql")
+    dq = dq_checks()
 
-    schema >> raw >> products >> postings >> assortment >> stock
-    postings >> posting_control
+    schema >> raw >> products >> postings >> assortment >> stock >> dq
+    postings >> posting_control >> dq
 
 
 ozon_dwh_pipeline()
