@@ -110,7 +110,9 @@ WITH sku_map AS (
         t.source_loaded_at,
         t.load_run_id
     FROM tmp_postings AS t
-    CROSS JOIN LATERAL jsonb_array_elements(t.payload -> 'products') WITH ORDINALITY AS i(item, position)
+    CROSS JOIN LATERAL jsonb_array_elements(
+        COALESCE(t.payload -> 'products', 'null'::JSONB)
+    ) WITH ORDINALITY AS i(item, position)
 )
 INSERT INTO stg.posting_items (
     scheme,

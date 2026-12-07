@@ -135,6 +135,8 @@ SELECT
     t.source_loaded_at,
     t.load_run_id
 FROM tmp_products AS t
-CROSS JOIN LATERAL jsonb_array_elements(t.payload #> '{stocks,stocks}') WITH ORDINALITY AS s(item, position);
+CROSS JOIN LATERAL jsonb_array_elements(
+    COALESCE(t.payload #> '{stocks,stocks}', 'null'::JSONB)
+) WITH ORDINALITY AS s(item, position);
 
 COMMIT;
