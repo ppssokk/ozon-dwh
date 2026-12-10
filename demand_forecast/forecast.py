@@ -327,7 +327,8 @@ def run_forecast(seller: str | None = "seller_2", dbname: str | None = None) -> 
 
             # 4. В одной транзакции обновляем marts.demand_forecast и закрываем run как success
             with conn.cursor() as cur:
-                cur.execute("TRUNCATE TABLE marts.demand_forecast;")
+                cur.execute("LOCK TABLE marts.demand_forecast IN SHARE ROW EXCLUSIVE MODE;")
+                cur.execute("DELETE FROM marts.demand_forecast;")
                 cur.executemany(
                     """
                     INSERT INTO marts.demand_forecast (
