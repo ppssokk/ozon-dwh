@@ -147,6 +147,10 @@ flowchart TD
 
 Второй продавец с объёмом около **100 тыс. отправлений** работает на том же DAG и SQL-скриптах без правки кода.
 
+## Надстройка прогнозирования спроса
+
+Поверх слоя `stg` в проекте реализована изолированная эконометрическая надстройка **`demand_forecast/`** (витрина признаков `marts.daily_demand_features`, журнал `meta.forecast_runs`, 8-недельный прогноз `marts.demand_forecast` и отдельный Airflow DAG `ozon_demand_forecast`). Подробности модели, валидации и запуска — в [demand_forecast/README.md](demand_forecast/README.md).
+
 ## Структура кода
 
 ```text
@@ -157,7 +161,9 @@ ozon_dwh/
 ├── main.py                         # Параметры запуска, продавцы, периоды и сценарий загрузки
 ├── ozon_functions.py               # Ozon Seller API, пагинация, COPY FROM STDIN и журнал загрузок
 ├── dags/
-│   └── ozon_dwh_pipeline.py        # DAG из 8 задач (включая dq_checks)
+│   ├── ozon_dwh_pipeline.py        # Основной DAG из 8 задач (включая dq_checks)
+│   └── ozon_demand_forecast.py     # Отдельный DAG прогнозирования спроса (3 задачи)
+├── demand_forecast/                # Аналитическая надстройка прогноза спроса (см. demand_forecast/README.md)
 ├── tests/
 │   ├── test_main.py                # Юнит-тесты валидации периодов и настроек продавцов
 │   └── test_ozon_functions.py      # Юнит-тесты пагинации, батчей и проверок загрузки
