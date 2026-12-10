@@ -7,4 +7,5 @@ __pycache__/
 .idea/
 *.ipynb
 demand_forecast/reports/
+demand_forecast/export_excel.py
 dags/test_*.py
