@@ -103,6 +103,7 @@ services:
       - ./sql:/opt/airflow/sql:ro
       - ./main.py:/opt/airflow/project/main.py:ro
       - ./ozon_functions.py:/opt/airflow/project/ozon_functions.py:ro
+      - ./demand_forecast:/opt/airflow/project/demand_forecast:ro
 
 volumes:
   postgres_data:
