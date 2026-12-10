@@ -11,7 +11,12 @@ LOCK TABLE marts.daily_demand_features IN SHARE ROW EXCLUSIVE MODE;
 DELETE FROM marts.daily_demand_features;
 
 -- Дневные продажи по товарам за полные календарные дни по МСК
-WITH daily_sales AS (
+WITH cutoff AS (
+    -- Отсечка по МСК: не позже дня последней загрузки отправлений, чтобы исключить неполные/нулевые хвостовые дни
+    SELECT
+        LEAST(NOW()::DATE, MAX(source_loaded_at)::DATE) AS cutoff_date
+    FROM stg.postings
+), daily_sales AS (
     SELECT
         p.processing_started_at::DATE AS order_date,
         i.product_id,
@@ -31,17 +36,20 @@ WITH daily_sales AS (
     JOIN stg.postings AS p
       ON p.scheme = i.scheme
      AND p.posting_number = i.posting_number
+    CROSS JOIN cutoff AS ct
     WHERE i.product_id IS NOT NULL
-      AND p.processing_started_at < NOW()::DATE::TIMESTAMPTZ
+      AND ct.cutoff_date IS NOT NULL
+      AND p.processing_started_at < ct.cutoff_date::TIMESTAMPTZ
     GROUP BY p.processing_started_at::DATE, i.product_id
 ), product_bounds AS (
-    -- Границы календаря: от первой продажи товара до вчерашнего полного дня по МСК
+    -- Границы календаря: от первой продажи товара до последнего полного дня по МСК
     SELECT
-        product_id,
-        MIN(order_date) AS first_order_date,
-        (NOW()::DATE - 1) AS last_order_date
-    FROM daily_sales
-    GROUP BY product_id
+        s.product_id,
+        MIN(s.order_date) AS first_order_date,
+        (ct.cutoff_date - 1) AS last_order_date
+    FROM daily_sales AS s
+    CROSS JOIN cutoff AS ct
+    GROUP BY s.product_id, ct.cutoff_date
 ), calendar_grid AS (
     -- Непрерывный дневной ряд для каждого продававшегося товара
     SELECT
