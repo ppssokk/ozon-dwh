@@ -6,4 +6,5 @@ __pycache__/
 .DS_Store
 .idea/
 *.ipynb
+demand_forecast/reports/
 dags/test_*.py
