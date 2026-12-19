@@ -7,7 +7,12 @@ SET LOCAL TIME ZONE 'Europe/Moscow';
 
 LOCK TABLE stg.products, stg.product_sources, stg.product_stocks IN SHARE ROW EXCLUSIVE MODE;
 
--- Последний успешный снимок каждого товара
+-- Последний обработанный raw_id (0 при пустом stg)
+CREATE TEMP TABLE tmp_watermark ON COMMIT DROP AS
+SELECT COALESCE(MAX(source_raw_id), 0) AS max_raw_id
+FROM stg.products;
+
+-- Последний успешный снимок каждого нового/обновлённого товара
 CREATE TEMP TABLE tmp_products ON COMMIT DROP AS
 SELECT DISTINCT ON (r.product_id)
     r.product_id,
@@ -17,7 +22,9 @@ SELECT DISTINCT ON (r.product_id)
     r.load_run_id
 FROM raw.products AS r
 JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
+CROSS JOIN tmp_watermark AS w
 WHERE m.status = 'success'
+  AND r.raw_id > w.max_raw_id
 ORDER BY r.product_id, r.loaded_at DESC, r.raw_id DESC;
 
 -- Основные сведения о товарах
@@ -91,7 +98,7 @@ ON CONFLICT (product_id) DO UPDATE SET
     source_loaded_at = EXCLUDED.source_loaded_at,
     load_run_id = EXCLUDED.load_run_id;
 
--- Накопительный справочник SKU из всей истории raw.products
+-- Накопительный справочник SKU из новых снимков raw.products
 INSERT INTO stg.product_sources (product_id, sku, source, source_raw_id)
 SELECT
     r.product_id,
@@ -100,10 +107,12 @@ SELECT
     MIN(r.raw_id) AS source_raw_id
 FROM raw.products AS r
 JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
+CROSS JOIN tmp_watermark AS w
 CROSS JOIN LATERAL jsonb_array_elements(
     NULLIF(r.payload -> 'sources', 'null'::JSONB)
 ) AS s(item)
 WHERE m.status = 'success'
+  AND r.raw_id > w.max_raw_id
   AND NULLIF(BTRIM(s.item ->> 'sku'), '') IS NOT NULL
 GROUP BY r.product_id, sku, source
 ON CONFLICT (product_id, sku, source) DO NOTHING;

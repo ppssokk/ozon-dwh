@@ -7,8 +7,12 @@ SET LOCAL TIME ZONE 'Europe/Moscow';
 
 LOCK TABLE stg.postings, stg.posting_items IN SHARE ROW EXCLUSIVE MODE;
 
--- Последний успешный снимок каждого отправления
+-- Последний успешный снимок каждого нового/обновлённого отправления
 CREATE TEMP TABLE tmp_postings ON COMMIT DROP AS
+WITH watermark AS (
+    SELECT COALESCE(MAX(source_raw_id), 0) AS max_raw_id
+    FROM stg.postings
+)
 SELECT DISTINCT ON (r.scheme, r.posting_number)
     r.scheme,
     r.posting_number,
@@ -18,7 +22,9 @@ SELECT DISTINCT ON (r.scheme, r.posting_number)
     r.load_run_id
 FROM raw.postings AS r
 JOIN meta.load_runs AS m ON m.load_run_id = r.load_run_id
+CROSS JOIN watermark AS w
 WHERE m.status = 'success'
+  AND r.raw_id > w.max_raw_id
 ORDER BY r.scheme, r.posting_number, r.loaded_at DESC, r.raw_id DESC;
 
 -- Основные сведения об отправлениях
